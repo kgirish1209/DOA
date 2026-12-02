@@ -1,0 +1,121 @@
+{
+	"antennas": [
+		{
+			"assignments": [
+				[
+					28,
+					5,
+					10,
+					14,
+					6,
+					2,
+					16,
+					18
+				],
+				[
+					19,
+					4,
+					23,
+					17,
+					20,
+					11,
+					9,
+					27
+				],
+				[
+					31,
+					29,
+					0,
+					13,
+					1,
+					12,
+					3,
+					7
+				],
+				[
+					30,
+					26,
+					21,
+					25,
+					22,
+					15,
+					24,
+					8
+				]
+			],
+			"direction": [
+				-1,
+				0,
+				0
+			],
+			"location": [
+				0,
+				0,
+				1.2
+			],
+			"name": "Main Array",
+			"spacingX": 0.118,
+			"spacingY": 0.118,
+			"type": "array"
+		}
+	],
+	"bandwidth": 50000000.0,
+	"format": {
+		"csi": {
+			"description": "Channel coefficients for all antennas, over all subcarriers, real and imaginary parts",
+			"type": "tensor"
+		},
+		"pos-lidar": {
+			"description": "Position of transmitter determined by vacuum robot LIDAR, in meters (X / Y coordinates)",
+			"type": "tensor64"
+		},
+		"pos-tachy": {
+			"description": "Position of transmitter determined by Leica MS60 Tachymeter with 20Hz update rate",
+			"type": "tensor64"
+		},
+		"rot-lidar": {
+			"description": "Rotation of robot relative to its initial parking position, in radians",
+			"type": "float32"
+		},
+		"snr": {
+			"description": "Signal-to-Noise ratio estimates for all antennas",
+			"type": "tensor"
+		},
+		"time": {
+			"description": "Timestamp since start of measurement campaign, in seconds",
+			"type": "float32"
+		}
+	},
+	"frequency": 1272000000,
+	"identifier": "dichasus-015x",
+	"name": "Indoor Line of Sight, Lab Room",
+	"outdoor": false,
+	"shortDescription": "Indoor line-of-sight dataset in a lab room, with co-located receivers and 50MHz bandwidth",
+	"tfrecords": [
+		{
+			"description": "First complete run of vacuum robot",
+			"filename": "tfrecords/dichasus-0152.tfrecords"
+		},
+		{
+			"description": "Second complete run of vacuum robot",
+			"filename": "tfrecords/dichasus-0153.tfrecords"
+		},
+		{
+			"description": "Third complete run of vacuum robot",
+			"filename": "tfrecords/dichasus-0154.tfrecords"
+		},
+		{
+			"description": "Fourth complete run of vacuum robot",
+			"filename": "tfrecords/dichasus-0155.tfrecords"
+		},
+		{
+			"description": "Fifth complete run of vacuum robot",
+			"filename": "tfrecords/dichasus-0157.tfrecords"
+		},
+		{
+			"description": "Sixth complete run of vacuum robot. Note that tachymeter positioning is lost after a few minutes, whereas LiDAR positioning is available for the complete measurement duration.",
+			"filename": "tfrecords/dichasus-0158.tfrecords"
+		}
+	],
+	"year": 2021
+}

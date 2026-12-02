@@ -1,0 +1,17 @@
+# large DICHASUS data: download with tools/download_parallel.py (see README)
+data/dichasus/**/*.tfrecords
+data/dichasus/**/*.tfrecords.parts/
+data/dichasus/**/*_cov*.npz
+
+# Python
+__pycache__/
+*.pyc
+
+# LaTeX build files
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc
+*.synctex.gz

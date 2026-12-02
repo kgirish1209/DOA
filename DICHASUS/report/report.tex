@@ -1,0 +1,626 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{url}
+\usepackage{placeins}
+\usepackage{enumitem}
+\setlist[itemize]{labelindent=\parindent,leftmargin=*,itemsep=1pt,topsep=3pt}
+\setlist[enumerate]{labelindent=\parindent,leftmargin=*,itemsep=1pt,topsep=3pt}
+\graphicspath{{figures/}}
+
+% let floats pack more densely
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{dbltopnumber}{2}
+\setcounter{totalnumber}{5}
+
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\bs}{\mathbf{s}}
+\newcommand{\bn}{\mathbf{n}}
+\newcommand{\ba}{\mathbf{a}}
+\newcommand{\bA}{\mathbf{A}}
+\newcommand{\bR}{\mathbf{R}}
+\newcommand{\bw}{\mathbf{w}}
+\newcommand{\bE}{\mathbf{E}}
+\newcommand{\bI}{\mathbf{I}}
+\newcommand{\bX}{\mathbf{X}}
+\newcommand{\bS}{\mathbf{S}}
+\newcommand{\bN}{\mathbf{N}}
+\newcommand{\bP}{\mathbf{P}}
+\newcommand{\bp}{\mathbf{p}}
+\newcommand{\bg}{\mathbf{g}}
+\newcommand{\bW}{\mathbf{W}}
+\newcommand{\Rxx}{\mathbf{R}_{xx}}
+\newcommand{\Rhat}{\widehat{\mathbf{R}}_{xx}}
+\newcommand{\Rss}{\mathbf{R}_{ss}}
+\newcommand{\EN}{\mathbf{E}_N}
+
+\begin{document}
+
+\title{Direction-of-Arrival Estimation with a Uniform Linear Array: Beamforming, Linear Prediction, Maximum Likelihood and Subspace Methods\\
+{\large Project Report}}
+
+\author{
+\IEEEauthorblockN{Nihaal Appana}
+\IEEEauthorblockA{2025122007\\IIIT Hyderabad, India}
+\and
+\IEEEauthorblockN{Aneesh Vajrapu}
+\IEEEauthorblockA{2025122002\\IIIT Hyderabad, India}
+\and
+\IEEEauthorblockN{Girish Kakalwar}
+\IEEEauthorblockA{20268020002\\IIIT Hyderabad, India}
+\and
+\IEEEauthorblockN{Pranay Pappu}
+\IEEEauthorblockA{2026802003\\IIIT Hyderabad, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Direction-of-arrival (DOA) estimation determines the angles from which plane waves reach an array of sensors. This report develops the narrowband data model for a uniform linear array (ULA) and derives, from that model, seven classical estimators: the conventional (delay-and-sum) beamformer, Capon's minimum variance distortionless response (MVDR) beamformer, linear prediction (LP), deterministic maximum likelihood (ML), multiple signal classification (MUSIC), Root-MUSIC and the Minimum Norm method. For each method we give the optimisation problem it solves, the resulting spatial spectrum or polynomial, and the assumptions it relies on. On synthetic data, Capon and the subspace methods resolve sources that the conventional beamformer merges, and Root-MUSIC and ML have the lowest resolution threshold. On real measurements from the DICHASUS indoor line-of-sight dataset (calibrated $\lambda/2$ array, 12\,847 positions), the conventional beamformer, ML, MUSIC and Root-MUSIC reach about $2^\circ$ median error, Capon and Minimum Norm about $3^\circ$, and LP $21.7^\circ$.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Direction of arrival, uniform linear array, beamforming, Capon, MVDR, linear prediction, maximum likelihood, MUSIC, Root-MUSIC, Minimum Norm.
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+Estimating the direction of arrival of radio, acoustic or seismic waves with a sensor array is a basic problem in radar, sonar, wireless communications and localisation. An array samples the incoming wavefield at several points in space; because a plane wave reaches each sensor at a slightly different time, the relative phases across the array encode the arrival angle. A DOA estimator recovers the angles from these phase relations, usually through the spatial covariance matrix of the array data.
+
+Classical DOA methods fall into three families \cite{chen2010,krim1996,vantrees2002}:
+\begin{itemize}
+\item \emph{Beamforming} methods scan a look direction and measure output power: the conventional beamformer and Capon's MVDR beamformer \cite{capon1969}.
+\item \emph{Parametric} methods fit a model to the data: linear prediction and maximum likelihood \cite{stoica1989}.
+\item \emph{Subspace} methods exploit the eigenstructure of the covariance matrix: MUSIC \cite{schmidt1986}, its polynomial form Root-MUSIC \cite{barabell1983}, and Minimum Norm \cite{kumaresan1983}.
+\end{itemize}
+
+Section~\ref{sec:model} derives the data model. Section~\ref{sec:bf} covers beamforming, Section~\ref{sec:lp} linear prediction and Section~\ref{sec:ml} maximum likelihood. Section~\ref{sec:sub} treats MUSIC, Root-MUSIC and Minimum Norm. Section~\ref{sec:sim} reports experiments on synthetic data and Section~\ref{sec:real} experiments on real data from the DICHASUS dataset \cite{euchner2021}. Section~\ref{sec:disc} compares the methods and Section~\ref{sec:conc} concludes.
+
+%=====================================================================
+\section{Data Model}\label{sec:model}
+%=====================================================================
+\subsection{Assumptions}
+We follow the model of \cite[\S3.2]{chen2010} (Fig.~\ref{fig:scenario}):
+\begin{enumerate}
+\item \emph{Isotropic, linear medium:} waves propagate identically in all directions and superpose linearly.
+\item \emph{Far field:} every source lies at a distance $d_s \gg 2D^2/\lambda$, where $D$ is the array aperture, so the wavefronts are planar across the array.
+\item \emph{Narrowband signals:} the complex envelope varies slowly compared with the time a wave takes to cross the array.
+\item \emph{AWGN:} the noise is zero-mean, spatially white, complex Gaussian and uncorrelated with the signals.
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig_scenario.png}
+\caption{The scenario: $d$ far-field sources impinging on an $M$-element array in a linear, isotropic medium with additive white Gaussian noise (after \cite[Fig.~3.1]{chen2010}).}
+\label{fig:scenario}
+\end{figure}
+
+\subsection{Signal at One Element}
+Consider $d$ sources and an $M$-element ULA with inter-element spacing $\Delta$ (Fig.~\ref{fig:ula}). The angle $\theta_i$ of source $i$ is measured from the array normal. Compared with the first element, the wave travels an extra distance
+\begin{equation}
+\Delta_{mi} = (m-1)\,\Delta\sin\theta_i,\qquad m = 1,\dots,M,
+\label{eq:path}
+\end{equation}
+to reach element $m$, which corresponds to the extra delay
+\begin{equation}
+\tau_{mi} = \frac{\Delta_{mi}}{c} = (m-1)\frac{\Delta\sin\theta_i}{c},
+\label{eq:delay}
+\end{equation}
+where $c$ is the propagation speed.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig_ula.png}
+\caption{ULA geometry for source $i$: element spacing $\Delta$, incidence angle $\theta_i$ and extra path $\Delta_{mi}$ to element $m$ (after \cite[Fig.~3.2]{chen2010}).}
+\label{fig:ula}
+\end{figure}
+
+Write the real signal of source $i$ at the first element as $s_i^r(t-\tau_d)=\alpha_i(t-\tau_d)\cos[2\pi f_c(t-\tau_d)+\beta_i(t-\tau_d)]$, where $f_c$ is the carrier frequency and $\tau_d$ the propagation delay to the first element. The signal at element $m$ is a delayed copy:
+\begin{align}
+s_{im}(t) &= s_i^r(t-\tau_d-\tau_{mi}) \nonumber\\
+&= \alpha_i(t-\tau_d-\tau_{mi})\cos[2\pi f_c(t-\tau_d-\tau_{mi}) \nonumber\\
+&\qquad\qquad +\beta_i(t-\tau_d-\tau_{mi})] \nonumber\\
+&\approx \alpha_i(t-\tau_d)\cos[2\pi f_c(t-\tau_d)+\beta_i(t-\tau_d) \nonumber\\
+&\qquad\qquad +(m-1)\mu_i] \nonumber\\
+&= \mathrm{Re}\!\left[s_i(t)\,e^{j(m-1)\mu_i}\right].
+\label{eq:element}
+\end{align}
+The approximation is the narrowband assumption: $\alpha_i(t-\tau)\approx\alpha_i(t)$ and $\beta_i(t-\tau)\approx\beta_i(t)$, so the delay only rotates the carrier phase. Here $s_i(t)$ is the complex envelope of source $i$ at the first element, and
+\begin{equation}
+\mu_i = -\frac{2\pi f_c}{c}\Delta\sin\theta_i = -\frac{2\pi}{\lambda}\Delta\sin\theta_i
+\label{eq:mu}
+\end{equation}
+is the \emph{spatial frequency} of source $i$. The phase factor $e^{j(m-1)\mu_i}$ depends only on $\mu_i$ and the element position, so estimating a DOA amounts to estimating $\mu_i$.
+
+\subsection{Unique Mapping and the Spacing Condition}
+To recover $\theta_i$ from $\mu_i$ unambiguously, the map between them must be one-to-one:
+\begin{equation}
+-\pi\le\mu_i\le\pi \;\Longleftrightarrow\; -90^\circ\le\theta_i\le 90^\circ \;\Longleftrightarrow\; \Delta\le\frac{\lambda}{2}.
+\label{eq:unique}
+\end{equation}
+For $\Delta>\lambda/2$, two different angles can produce the same phase pattern (spatial aliasing, or grating lobes). We therefore use $\Delta=\lambda/2$ throughout, which gives $\mu_i=-\pi\sin\theta_i$.
+
+\subsection{Array Data Model}
+Element $m$ receives the sum of all $d$ phase-shifted source signals plus its own noise:
+\begin{equation}
+x_m(t) = \sum_{i=1}^{d} s_i(t)\,e^{j(m-1)\mu_i} + n_m(t),\qquad m=1,\dots,M.
+\label{eq:xm}
+\end{equation}
+Stacking the $M$ equations gives
+\begin{equation}
+\bx(t) = [\ba(\mu_1)\;\ba(\mu_2)\;\cdots\;\ba(\mu_d)]\,\bs(t)+\bn(t) = \bA\,\bs(t)+\bn(t),
+\label{eq:model}
+\end{equation}
+where $\bx(t)$ is the $M\times 1$ data vector, $\bs(t)$ the $d\times 1$ source vector, $\bn(t)$ the $M\times 1$ noise vector, and the $M\times d$ steering matrix $\bA$ has columns
+\begin{equation}
+\ba(\mu_i) = \left[1\;\; e^{j\mu_i}\;\; e^{j2\mu_i}\;\;\cdots\;\; e^{j(M-1)\mu_i}\right]^T.
+\label{eq:steer}
+\end{equation}
+Entry $(m,i)$ of $\bA$ is $e^{j(m-1)\mu_i}$: each column belongs to one source and each row to one element. We write $\ba(\theta)$ and $\ba(\mu)$ interchangeably.
+
+\subsection{Covariance Matrix}
+The spatial covariance matrix of the array data is
+\begin{equation}
+\Rxx = E\{\bx(t)\bx^H(t)\}.
+\label{eq:Rdef}
+\end{equation}
+Substituting \eqref{eq:model} gives
+\begin{align}
+\Rxx &= E\{(\bA\bs+\bn)(\bA\bs+\bn)^H\} \nonumber\\
+&= \bA E\{\bs\bs^H\}\bA^H + \bA E\{\bs\bn^H\} \nonumber\\
+&\quad + E\{\bn\bs^H\}\bA^H + E\{\bn\bn^H\}.
+\end{align}
+The cross terms vanish because the noise has zero mean and is uncorrelated with the signals. With spatially white noise of power $\sigma^2$, this leaves
+\begin{equation}
+\Rxx = \bA\Rss\bA^H + \sigma^2\bI_M,\qquad \Rss = E\{\bs\bs^H\}.
+\label{eq:Rmodel}
+\end{equation}
+
+\subsection{Estimating the Covariance from Data}
+Given $N$ snapshots, stack them as
+\begin{equation}
+\bX = [\bx(t_1)\;\cdots\;\bx(t_N)] = \bA\bS + \bN,
+\label{eq:X}
+\end{equation}
+where $\bX$ is $M\times N$, $\bS$ is $d\times N$ and $\bN$ is $M\times N$. The steering matrix $\bA$ is the same for every snapshot. In practice $\Rxx$ is unknown. Assuming the processes are ergodic, the ensemble average can be replaced by a time average:
+\begin{equation}
+\Rxx \approx \Rhat = \frac{1}{N}\sum_{n=1}^{N}\bx(t_n)\bx^H(t_n) = \frac{1}{N}\bX\bX^H.
+\label{eq:Rhat}
+\end{equation}
+All methods below operate on $\Rhat$.
+
+%=====================================================================
+\section{Beamforming Methods}\label{sec:bf}
+%=====================================================================
+\subsection{Conventional (Delay-and-Sum) Beamformer}
+The simplest DOA method steers the array towards a look direction $\theta$ and measures the output power. The weights $\bw=\ba(\theta)$ apply phase shifts that align a signal arriving from $\theta$ across the sensors, so averaging over the $M$ sensors adds it coherently:
+\begin{equation}
+y(t,\theta)=\frac{1}{M}\ba^H(\theta)\bx(t)=\frac{1}{M}\sum_{m=1}^{M}x_m(t)\,e^{-j(m-1)\mu(\theta)}.
+\label{eq:das_y}
+\end{equation}
+A source in the look direction receives full gain; sources from other directions add with mismatched phases and are attenuated. The output power as a function of look direction is the spatial spectrum
+\begin{equation}
+P_{\mathrm{DAS}}(\theta)=E\left[|y(t,\theta)|^2\right]=\frac{1}{M^2}\ba^H(\theta)\Rxx\ba(\theta),
+\label{eq:das}
+\end{equation}
+and the DOA estimates are the locations of its $d$ highest peaks. The method needs no knowledge of $d$ and is robust, but its resolution is limited by the beamwidth, about $2/M$ radians at broadside for $\Delta=\lambda/2$. Two sources closer than this merge into one peak, and sidelobes can be mistaken for weak sources.
+
+\subsection{Capon (MVDR) Beamformer}
+Capon's beamformer \cite{capon1969} keeps unit gain in the look direction and uses all remaining degrees of freedom to minimise the output power. In effect, it forms a beam in the look direction and places nulls on interferers in other directions (Fig.~\ref{fig:capon_pattern}). The output power for a weight vector $\bw$ is
+\begin{equation}
+\begin{aligned}
+P(\bw)&=\frac{1}{N}\sum_{n=1}^{N}|y(t_n)|^2=\frac{1}{N}\sum_{n=1}^{N}\bw^H\bx(t_n)\bx^H(t_n)\bw\\
+&=\bw^H\Rhat\bw,
+\end{aligned}
+\label{eq:pw}
+\end{equation}
+and the design problem is
+\begin{equation}
+\min_{\bw}\;P(\bw)\quad\text{subject to}\quad \bw^H\ba(\theta)=1.
+\label{eq:capon_prob}
+\end{equation}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_capon_pattern.png}
+\caption{Beam patterns of the conventional and Capon (MVDR) beamformers for a 6-element, $\lambda/2$ ULA steered to $10^\circ$ with interferers at $30^\circ$ and $-40^\circ$. Capon places nulls on both interferers.}
+\label{fig:capon_pattern}
+\end{figure}
+
+\emph{Derivation.} The Lagrangian is
+\begin{equation}
+L(\bw,\lambda)=\bw^H\Rhat\bw-\lambda\left(\bw^H\ba(\theta)-1\right).
+\end{equation}
+Setting the gradient to zero,
+\begin{equation*}
+\frac{\partial L}{\partial\bw^H}=\Rhat\bw-\lambda\ba(\theta)=\mathbf{0}\;\Rightarrow\;\bw=\lambda\Rhat^{-1}\ba(\theta).
+\end{equation*}
+Imposing the constraint gives $\lambda=1/(\ba^H(\theta)\Rhat^{-1}\ba(\theta))$, so
+\begin{equation}
+\bw_{\mathrm{CAP}}=\frac{\Rhat^{-1}\ba(\theta)}{\ba^H(\theta)\Rhat^{-1}\ba(\theta)}.
+\label{eq:wcap}
+\end{equation}
+This is the minimum variance distortionless response (MVDR) beamformer: it minimises the output variance while passing the look-direction signal undistorted. Inserting \eqref{eq:wcap} into \eqref{eq:pw} gives $P=\lambda^2\ba^H\Rhat^{-1}\ba=\lambda$, which is the Capon spatial spectrum:
+\begin{equation}
+P_{\mathrm{CAP}}(\theta)=\frac{1}{\ba^H(\theta)\Rhat^{-1}\ba(\theta)}.
+\label{eq:capon}
+\end{equation}
+Because the beamformer adapts to the data, its peaks are much narrower and its sidelobes much lower than those of \eqref{eq:das}. The price is a matrix inversion and sensitivity to correlated (coherent) sources: the adaptive weights can cancel a source that is correlated with the look-direction signal.
+
+%=====================================================================
+\section{Linear Prediction}\label{sec:lp}
+%=====================================================================
+\subsection{Principle}
+Linear prediction \cite{makhoul1975} treats the snapshot across the array as a spatial sequence and models it as autoregressive. Each element's output is predicted as a linear combination of its $p$ neighbours plus a prediction error $e_m$:
+\begin{equation}
+x_{m+p}=-\sum_{k=1}^{p}a_k\,x_{m+p-k}+e_m.
+\label{eq:ar}
+\end{equation}
+Collecting the samples gives
+\begin{equation}
+\bX_{m+1:M}\,\ba=\mathbf{e},\qquad \ba=[a_1,a_2,\dots,a_p,1]^T,
+\label{eq:lp_mat}
+\end{equation}
+where $\ba$ here denotes the prediction-coefficient vector, not a steering vector.
+
+\subsection{Formulation}
+The coefficients minimise the mean-square prediction error:
+\begin{equation}
+\min_{\ba}E\left[\|\mathbf{e}\|^2\right]=\min_{\ba}\;\ba^H\Rxx\ba.
+\label{eq:lp_min}
+\end{equation}
+Under a unit-norm constraint on $\ba$, the minimiser is the eigenvector of $\Rxx$ associated with its minimum eigenvalue; scaling it so that its last entry is 1 gives the form in \eqref{eq:lp_mat}. With $p=M-1$, this is Pisarenko's harmonic decomposition \cite{pisarenko1973}. The DOAs are obtained from the roots of the prediction polynomial
+\begin{equation}
+A(z)=1+a_1z^{-1}+a_2z^{-2}+\cdots+a_pz^{-p}.
+\label{eq:Az}
+\end{equation}
+Roots that correspond to sources lie on or near the unit circle at $z_k=e^{j\mu_k}$. With $\Delta=\lambda/2$ and \eqref{eq:mu},
+\begin{equation}
+\hat\theta_k=-\arcsin\!\left(\frac{\angle z_k}{\pi}\right).
+\label{eq:lp_theta}
+\end{equation}
+(The sign depends on the convention in \eqref{eq:mu}; with $\mu=+\pi\sin\theta$ it is positive.) LP is a high-resolution method, but it relies on a single noise eigenvector, which makes it sensitive to noise and prone to spurious roots near the unit circle.
+
+%=====================================================================
+\section{Maximum Likelihood}\label{sec:ml}
+%=====================================================================
+ML is among the earliest DOA techniques. It is computationally intensive and therefore less popular, but it performs better than the other methods at low SNR, with few snapshots and with correlated sources \cite{stoica1989,ziskind1988}.
+
+\subsection{Least-Squares Formulation}
+In the deterministic ML model, the signals $\bs(t_n)$ are unknown but not random. Under white Gaussian noise, maximising the likelihood is equivalent to finding the best least-squares fit between the received data and a reconstruction $\bA(\hat\theta)\hat\bs(t_n)$ of the signal components:
+\begin{equation}
+\min_{\hat\theta,\hat\bs(t_n)}\;\left\langle\left\|\bx(t_n)-\bA(\hat\theta)\hat\bs(t_n)\right\|^2\right\rangle_N,
+\label{eq:ml_ls}
+\end{equation}
+where $\langle\cdot\rangle_N$ denotes the average over the $N$ snapshots.
+
+\subsection{Concentrated Solution}
+For a fixed $\hat\theta$, \eqref{eq:ml_ls} is a linear least-squares problem in $\hat\bs$, with solution
+\begin{equation}
+\hat\bs(t_n)=\left(\bA^H(\hat\theta)\bA(\hat\theta)\right)^{-1}\bA^H(\hat\theta)\bx(t_n)=\bW^H\bx(t_n).
+\label{eq:ml_s}
+\end{equation}
+Substituting back, the residual becomes $\mathrm{trace}\{\bP_A^{\perp}(\hat\theta)\Rhat\}$, where $\bP_A^{\perp}=\bI-\bP_A$ and
+\begin{equation}
+\bP_A(\hat\theta)=\bA(\hat\theta)\left(\bA^H(\hat\theta)\bA(\hat\theta)\right)^{-1}\bA^H(\hat\theta)
+\label{eq:PA}
+\end{equation}
+is the orthogonal projector onto the column space of $\bA(\hat\theta)$. Minimising the residual is therefore equivalent to
+\begin{equation}
+\hat\theta_{\mathrm{ML}}=\arg\max_{\hat\theta}\;\mathrm{trace}\left\{\bP_A(\hat\theta)\Rhat\right\}.
+\label{eq:ml}
+\end{equation}
+The search runs jointly over all $d$ angles, so the cost grows rapidly with $d$. For $d=1$, \eqref{eq:ml} reduces to $\ba^H\Rhat\ba/M$, the conventional beamformer. Because \eqref{eq:ml} uses the projector rather than $\Rss$, ML remains valid when the sources are fully coherent.
+
+%=====================================================================
+\section{Subspace Methods}\label{sec:sub}
+%=====================================================================
+\subsection{Eigenstructure of the Covariance Matrix}
+In the model $\bx=\bA\bs+\bn$, $\bx$ holds the voltages across the $M$ elements, $\bs$ the complex amplitudes of the $d<M$ sources, $\bn$ zero-mean white Gaussian noise of variance $\sigma^2$, and $\bA$ the array manifold evaluated at the true DOAs. When the sources are not fully correlated, $\Rss$ is positive definite and the signal part $\bA\Rss\bA^H$ of \eqref{eq:Rmodel} has rank $d$. It therefore has $d$ positive eigenvalues $\mu_1,\dots,\mu_d$ (not to be confused with the spatial frequencies) and $M-d$ zero eigenvalues. Adding $\sigma^2\bI$ raises every eigenvalue by exactly $\sigma^2$:
+\begin{equation}
+\Rxx\mathbf{e}_i=(\bA\Rss\bA^H+\sigma^2\bI)\mathbf{e}_i=(\mu_i+\sigma^2)\mathbf{e}_i,
+\end{equation}
+\begin{equation}
+\lambda=\{\underbrace{\mu_1+\sigma^2,\dots,\mu_d+\sigma^2}_{d\text{ signal eigenvalues}},\;\underbrace{\sigma^2,\dots,\sigma^2}_{M-d\text{ noise eigenvalues}}\}.
+\label{eq:eigs}
+\end{equation}
+The number of sources follows from the multiplicity of the smallest eigenvalue (Fig.~\ref{fig:eigen}):
+\begin{equation}
+d=M-(\text{number of eigenvalues equal to }\sigma^2).
+\end{equation}
+With finite data the noise eigenvalues are spread rather than equal, and $d$ is chosen with an information criterion or a threshold.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.8\columnwidth]{fig_eigen.png}
+\caption{Sorted eigenvalues of $\Rxx$ for $M=6$, $d=2$: two signal eigenvalues $\mu_i+\sigma^2$ above a repeated noise floor $\sigma^2$.}
+\label{fig:eigen}
+\end{figure}
+
+\subsection{Orthogonality Principle}
+Let $\mathbf{e}_i$, $i=d+1,\dots,M$, be an eigenvector with eigenvalue $\sigma^2$. Then $\Rxx\mathbf{e}_i=\sigma^2\mathbf{e}_i$ implies $\bA\Rss\bA^H\mathbf{e}_i=\mathbf{0}$. Multiplying from the left by $\mathbf{e}_i^H$ gives
+\begin{equation}
+\mathbf{e}_i^H\bA\Rss\bA^H\mathbf{e}_i=(\bA^H\mathbf{e}_i)^H\Rss(\bA^H\mathbf{e}_i)=0.
+\end{equation}
+Since $\Rss$ is positive definite, this is possible only if
+\begin{equation}
+\bA^H\mathbf{e}_i=\mathbf{0}\;\Longleftrightarrow\;\ba^H(\theta_k)\mathbf{e}_i=0,\quad i=d+1,\dots,M.
+\label{eq:orth}
+\end{equation}
+\emph{Every noise eigenvector is orthogonal to every true steering vector.} The noise subspace is spanned by $\EN=[\mathbf{e}_{d+1}\;\cdots\;\mathbf{e}_M]$, and the true steering vectors lie in its orthogonal complement, the signal subspace. MUSIC, Root-MUSIC and Minimum Norm all rest on \eqref{eq:orth}.
+
+\subsection{MUSIC}
+MUSIC \cite{schmidt1986} sweeps a test steering vector $\ba(\theta)$ over all angles and measures its squared distance from the signal subspace, i.e.\ its projection onto the noise subspace:
+\begin{equation}
+d^2(\theta)=\ba^H(\theta)\EN\EN^H\ba(\theta).
+\end{equation}
+By \eqref{eq:orth}, $d^2(\theta)=0$ at the true DOAs, so the reciprocal
+\begin{equation}
+P_{\mathrm{MU}}(\theta)=\frac{1}{\ba^H(\theta)\EN\EN^H\ba(\theta)}
+\label{eq:music}
+\end{equation}
+has sharp peaks there. With $\Rhat$ in place of $\Rxx$, the peaks are finite but remain close to the DOAs (Fig.~\ref{fig:music_example}). MUSIC is asymptotically unbiased and resolves sources far closer than the beamwidth. It requires $d<M$, knowledge of $d$, and a full-rank $\Rss$: fully coherent sources (for example multipath) collapse the signal subspace and break \eqref{eq:orth} unless spatial smoothing is applied.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.65\columnwidth]{fig_music_example.png}
+\caption{Example MUSIC pseudospectrum with two sources: sharp peaks at the DOAs, without bias or ambiguity.}
+\label{fig:music_example}
+\end{figure}
+
+\subsection{Root-MUSIC}
+For a ULA, the grid search in \eqref{eq:music} can be replaced by polynomial rooting \cite{barabell1983}. Define $z=e^{j\mu}$ and the polynomial steering vector
+\begin{equation}
+\ba(z)=\left[1\;\;z\;\;z^2\;\;\cdots\;\;z^{M-1}\right]^T,
+\end{equation}
+which equals $\ba(\mu)$ on the unit circle. Let $\mathbf{C}=\EN\EN^H$. On the unit circle $z^*=z^{-1}$, so the MUSIC denominator can be written as
+\begin{equation}
+\begin{aligned}
+f(z)&=\ba^T(z^{-1})\,\mathbf{C}\,\ba(z)=\sum_{m=1}^{M}\sum_{n=1}^{M}C_{mn}\,z^{\,n-m}\\
+&=\sum_{l=-(M-1)}^{M-1}c_l\,z^{l},
+\end{aligned}
+\label{eq:rootmusic}
+\end{equation}
+where $c_l=\sum_{n-m=l}C_{mn}$ is the sum of the $l$-th diagonal of $\mathbf{C}$. Multiplying by $z^{M-1}$ gives an ordinary polynomial of degree $2(M-1)$. Because $\mathbf{C}$ is Hermitian, $c_{-l}=c_l^*$, and the roots occur in conjugate-reciprocal pairs $(z_k,1/z_k^*)$. Without noise, the $d$ source roots lie exactly on the unit circle at $z_k=e^{j\mu_k}$. With noise, Root-MUSIC selects the $d$ roots inside the unit circle that lie closest to it and converts their phases to angles:
+\begin{equation}
+\hat\mu_k=\angle\hat z_k,\qquad \hat\theta_k=-\arcsin\!\left(\frac{\lambda\,\angle\hat z_k}{2\pi\Delta}\right)=-\arcsin\!\left(\frac{\angle\hat z_k}{\pi}\right).
+\label{eq:rootmusic_theta}
+\end{equation}
+Root-MUSIC has the same asymptotic statistics as spectral MUSIC but offers three practical advantages:
+\begin{itemize}
+\item There is no angular grid, so there is no quantisation error.
+\item Rooting one polynomial is cheaper than evaluating \eqref{eq:music} on a fine grid.
+\item Only the \emph{phase} of a root determines the estimate; errors in its radius have no effect. This gives Root-MUSIC a lower resolution threshold than spectral MUSIC: two sources whose spectral peaks have merged can still give two distinct roots.
+\end{itemize}
+Its limitation is that it applies only to arrays whose steering vector is a Vandermonde vector, such as the ULA.
+
+\subsection{Minimum Norm}
+\emph{Motivation.} MUSIC weights the projections onto all $M-d$ noise eigenvectors equally. At low SNR or with few snapshots, the noise eigenvectors are perturbed, and this averaging can blur closely spaced peaks together. The Minimum Norm method \cite{kumaresan1983} instead extracts a single, optimally chosen vector from the noise subspace.
+
+\emph{Derivation.} Seek an $M\times 1$ vector $\bw$ that lies in the noise subspace, $\bw=\EN\bg$, has unit first element and minimum energy:
+\begin{equation}
+\min_{\bw}\|\bw\|^2=\bw^H\bw\quad\text{s.t.}\quad \bp_1^H\bw=w_1=1,\;\;\bw=\EN\bg,
+\label{eq:mn_prob}
+\end{equation}
+where $\bp_1=[1\;0\;\cdots\;0]^T$ is the first column of the identity matrix, so that $\bp_1^H\bw$ picks out the first element of $\bw$. Since $\EN^H\EN=\bI$, $\|\bw\|^2=\|\bg\|^2$. Minimising $\|\bg\|^2$ subject to $\bp_1^H\EN\bg=1$ gives $\bg=\EN^H\bp_1/(\bp_1^H\EN\EN^H\bp_1)$, hence
+\begin{equation}
+\bw=\frac{\EN\EN^H\bp_1}{\bp_1^H\EN\EN^H\bp_1}.
+\label{eq:wmn}
+\end{equation}
+
+\emph{Pseudospectrum.} Replacing the full matrix $\EN\EN^H$ of MUSIC with the single vector $\bw$ gives
+\begin{equation}
+\begin{aligned}
+P_{\mathrm{MN}}(\theta)&=\frac{1}{|\bw^H\ba(\theta)|^2}\\
+&\propto\frac{1}{\ba^H(\theta)\EN\EN^H\bW\EN\EN^H\ba(\theta)},\quad \bW=\bp_1\bp_1^T,
+\end{aligned}
+\label{eq:minnorm}
+\end{equation}
+where the constant normalisation of $\bw$ has been dropped. Only one projected vector enters the denominator, not a sum over all noise eigenvectors. The minimum-norm choice pushes the $M-1-d$ extraneous zeros of $\bw^H\ba(z)$ away from the unit circle, which suppresses spurious peaks and sharpens the true ones. A rooting version, analogous to Root-MUSIC, uses the roots of $\bw^H\ba(z)$.
+
+%=====================================================================
+\section{Experiments on Synthetic Data}\label{sec:sim}
+%=====================================================================
+Synthetic data are generated from \eqref{eq:model}: a $\lambda/2$ ULA, uncorrelated equal-power sources and white Gaussian noise. Table~\ref{tab:synth} summarises the three experiments.
+
+\begin{table}[!htbp]
+\centering
+\caption{Synthetic-Data Experiments ($\Delta=\lambda/2$)}
+\label{tab:synth}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}p{0.45cm}p{2.4cm}p{4.2cm}@{}}
+\hline
+\textbf{Exp.} & \textbf{Setup} & \textbf{Result} \\
+\hline
+S1 & Conv.\ vs Capon, $M=8$, 10 dB & $40^\circ$ apart: both resolve; $10^\circ$ apart: only Capon \\
+S2 & MUSIC vs ML / Min-Norm & MUSIC and ML agree; at 10 dB only Min-Norm resolves close sources \\
+S3 & all methods, $M=8$, $N=100$, $0^\circ$/$8^\circ$ & ML, Root-MUSIC resolve from $-5$ dB; MUSIC, Min-Norm from 0 dB; Capon from 5 dB; conventional never \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{S1: Conventional vs.\ Capon}
+For sources $40^\circ$ apart, both methods resolve, but the conventional beamformer shows sidelobes 20--27~dB down. For sources $10^\circ$ apart, it merges them into one peak at $0^\circ$, while Capon still resolves them (Fig.~\ref{fig:das_capon_m8}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.84\columnwidth]{fig_das_capon_m8_wide.png}\\[1mm]
+\includegraphics[width=0.84\columnwidth]{fig_das_capon_m8_close.png}
+\caption{Exp.~S1. Conventional (blue) and Capon (magenta), $M=8$, 10~dB. Top: $-15^\circ$, $25^\circ$. Bottom: $-5^\circ$, $5^\circ$.}
+\label{fig:das_capon_m8}
+\end{figure}
+
+\subsection{S2: MUSIC vs.\ ML and Minimum Norm}
+With $M=4$ and uncorrelated sources at $-20.3^\circ$ and $19.7^\circ$, MUSIC and ML both return $-20.6^\circ$ and $19.8^\circ$. For two close sources, MUSIC and Minimum Norm both resolve them at 30~dB; at 10~dB, MUSIC merges them while Minimum Norm keeps them apart (Fig.~\ref{fig:s2}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.84\columnwidth]{fig_music_ml.png}\\[1mm]
+\includegraphics[width=0.84\columnwidth]{fig_music_minnorm.png}
+\caption{Exp.~S2. Top: MUSIC pseudospectrum and ML estimates (dash-dot), $M=4$. Bottom: (a) MUSIC and (b) Minimum Norm over repeated trials at 30~dB (left) and 10~dB (right).}
+\label{fig:s2}
+\end{figure}
+
+\subsection{S3: Resolution of All Methods}
+With $M=8$, $N=100$ and 150 trials per SNR, two sources $8^\circ$ apart (inside the beamwidth) are never resolved by the conventional beamformer. ML and Root-MUSIC resolve them from $-5$~dB, MUSIC and Minimum Norm from 0~dB, and Capon from 5~dB. Root-MUSIC beats spectral MUSIC because the root phase is insensitive to radial errors. LP remains unreliable even at 20~dB, because spurious roots of its degree-7 polynomial often lie nearer the unit circle than the true roots.
+
+%=====================================================================
+\section{Experiments on Real Data: DICHASUS}\label{sec:real}
+%=====================================================================
+\subsection{Dataset and Pre-processing}
+We use run 0152 of the DICHASUS indoor line-of-sight set \texttt{dichasus-015x} \cite{euchner2021}.
+\begin{itemize}
+\item \emph{Transmitter and ground truth:} one transmitter ($d=1$) moves through a lab room; a tachymeter gives its position to millimetre accuracy. There are 12\,847 usable records at 1.3--6.6~m, with true angles from $-65^\circ$ to $42^\circ$ (Fig.~\ref{fig:dich_room}).
+\item \emph{Array:} a calibrated $4\times8$ array at 1.272~GHz with 0.118~m $=\lambda/2$ spacing (Fig.~\ref{fig:dich_setup}).
+\item \emph{Snapshots:} each record is one OFDM channel measurement. Its 128 centre subcarriers (6.25~MHz, $\lambda$ within $\pm0.25\%$) act as snapshots, $\mathbf{h}_i=\ba(\theta)G_i+\mathbf{w}_i$.
+\item \emph{Covariance:} one row of 8 antennas is a $\lambda/2$ ULA. The array has four such rows, identical except for their height, and they see the same horizontal angle. A height difference only multiplies a row's data by a common phase factor, which cancels in $\mathbf{h}\mathbf{h}^H$. We therefore compute the $8\times8$ covariance of each row and average the four, $\Rhat=\frac{1}{4\cdot128}\sum_{r=1}^{4}\sum_{i}\mathbf{h}_{r,i}\mathbf{h}_{r,i}^H$, which gives four times as many snapshots. The central four columns give an $M=4$ version.
+\item \emph{Truth angle:} the 3-D angle to the row axis, because the array is 1.2~m above the transmitter.
+\end{itemize}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{dich_array.png}
+\caption{DICHASUS $4\times8$ array: receiver channel number at each antenna. Each row is a $\lambda/2$ ULA; the four row covariances are averaged, and the shaded columns form the $M=4$ subarray.}
+\label{fig:dich_setup}
+\end{figure}
+
+\subsection{R1: Accuracy of All Methods}
+With $M=8$, the conventional beamformer, ML, MUSIC and Root-MUSIC reach about $2^\circ$ median error, with 82\% of records within $5^\circ$; ML equals the conventional beamformer for $d=1$. Capon and Minimum Norm reach about $3^\circ$, and LP $21.7^\circ$, again because of spurious roots. With $M=4$, every method loses about $1^\circ$. The root methods are 5--10 times faster than the grid searches (Table~\ref{tab:dich}, Fig.~\ref{fig:dich_cdf}).
+
+\begin{table*}[!t]
+\centering
+\caption{Exp.~R1: DICHASUS Run 0152, $d=1$, 12\,847 Records (Absolute Error in Degrees; Time per Record)}
+\label{tab:dich}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{lcccccccc}
+\hline
+ & \multicolumn{4}{c}{$M=8$} & \multicolumn{3}{c}{$M=4$} & time (ms) \\
+Method & median & IQR & RMSE & $<5^\circ$ & median & RMSE & $<5^\circ$ & $M=8$ \\
+\hline
+Conventional & 1.97 & 0.94--3.82 & 8.16 & 82.6\% & 2.88 & 9.54 & 68.6\% & 3.8 \\
+Capon        & 2.77 & 1.26--6.17 & 10.75 & 69.7\% & 3.31 & 9.44 & 65.9\% & 3.6 \\
+LP           & 21.68 & 4.52--44.99 & 38.74 & 26.4\% & 6.97 & 26.99 & 40.9\% & 0.3 \\
+ML           & 1.97 & 0.94--3.82 & 8.16 & 82.6\% & 2.88 & 9.54 & 68.6\% & 4.4 \\
+MUSIC        & 1.99 & 0.95--3.94 & 8.44 & 81.5\% & 2.92 & 9.66 & 68.0\% & 2.8 \\
+Root-MUSIC   & 1.96 & 0.94--3.86 & 8.30 & 82.0\% & 2.92 & 9.81 & 68.0\% & 0.5 \\
+Min-Norm     & 3.19 & 1.56--5.66 & 9.52 & 70.6\% & 3.14 & 10.83 & 67.0\% & 2.2 \\
+\hline
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{dich_cdf.png}
+\caption{Exp.~R1. CDF of the absolute error, $M=8$ (left) and $M=4$ (right).}
+\label{fig:dich_cdf}
+\end{figure}
+
+\subsection{R2: Error versus Angle}
+The error is below $1^\circ$ near broadside and rises to 2.5--6$^\circ$ beyond $\pm30^\circ$, as $d\mu/d\theta=-\pi\cos\theta$ predicts. Below $-60^\circ$, all methods except Capon lock onto a reflection near $-20^\circ$ (Fig.~\ref{fig:dich_angle}). On the room map, these positions are the bright points along the edges of the room (Fig.~\ref{fig:dich_room}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{dich_err_vs_angle.png}
+\caption{Exp.~R2. Median absolute error versus true angle ($5^\circ$ bins, $M=8$).}
+\label{fig:dich_angle}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{dich_room.png}
+\caption{Exp.~R2. Transmitter positions (top view) coloured by the MUSIC error ($M=8$). The array is at the origin, facing $-x$.}
+\label{fig:dich_room}
+\end{figure}
+
+\subsection{R3: Eigenvalues and Orthogonality}
+One eigenvalue of $\Rhat$ dominates, with the second a median 7.8~dB lower; the rest fall steadily instead of forming a flat noise floor, a sign of multipath. The projection $\ba^H\EN\EN^H\ba/M$ is $0.23$ at the true angle against $0.98$ at a random angle, so the orthogonality principle \eqref{eq:orth} holds approximately on real hardware (Fig.~\ref{fig:dich_eig}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\columnwidth]{dich_eig_orth.png}
+\caption{Exp.~R3. (a) Normalised eigenvalues of $\Rhat$. (b) Noise-subspace projection at the true and at a random angle.}
+\label{fig:dich_eig}
+\end{figure}
+
+
+%=====================================================================
+\section{Discussion}\label{sec:disc}
+%=====================================================================
+Table~\ref{tab:compare} summarises the methods and Table~\ref{tab:synreal} contrasts the two kinds of experiment. On synthetic data, resolution separates the methods: ML, Root-MUSIC, MUSIC and Minimum Norm resolve sources well inside the beamwidth. On real data with one source, robustness matters more: the aperture-limited methods are the most accurate, while Capon and Minimum Norm lose about $1^\circ$. LP is unreliable in both settings for $M=8$. On real data, the error is set by model mismatch (coherent multipath, residual calibration, element pattern) rather than by SNR.
+
+\begin{table}[!t]
+\centering
+\caption{Comparison of the DOA Methods}
+\label{tab:compare}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}p{1.55cm}p{1.15cm}p{4.65cm}@{}}
+\hline
+\textbf{Method} & \textbf{Output} & \textbf{Main property} \\
+\hline
+Conventional & spectrum & robust; resolution $\approx 2/M$ rad; sidelobes \\
+Capon & spectrum & narrow peaks, interference nulling; needs $\Rhat^{-1}$ \\
+LP & roots & one noise eigenvector; spurious roots \\
+ML & $d$-D search & best at low SNR; handles coherent sources; costly \\
+MUSIC & spectrum & high resolution; fails for coherent sources \\
+Root-MUSIC & roots & MUSIC without a grid; lower threshold; ULA only \\
+Min-Norm & spectrum & one optimal noise vector; sharp peaks \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Synthetic versus Real-Data Experiments}
+\label{tab:synreal}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}p{1.6cm}p{2.9cm}p{2.9cm}@{}}
+\hline
+ & \textbf{Synthetic} & \textbf{Real (DICHASUS)} \\
+\hline
+Data & generated from \eqref{eq:model} & measured OFDM CSI \\
+Array & ULA, $M=4,8$ & row of a $4\times8$ array, $M=8,4$ \\
+Sources & $d=1$ or 2 & $d=1$ plus reflections \\
+Snapshots & time samples & 128 subcarriers $\times$ 4 rows \\
+Ground truth & exact & tachymeter, 3-D angle \\
+Error source & noise, finite $N$ & multipath, calibration \\
+Best methods & ML, Root-MUSIC & conv., ML, (Root-)MUSIC \\
+\hline
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Conclusion}\label{sec:conc}
+%=====================================================================
+We derived the narrowband ULA model and seven DOA estimators from it: the conventional beamformer, Capon, LP, ML, MUSIC, Root-MUSIC and Minimum Norm. On synthetic data, Capon and the subspace methods resolve sources that the conventional beamformer merges, and Root-MUSIC and ML have the lowest SNR threshold. On calibrated real data from DICHASUS, the conventional beamformer, ML, MUSIC and Root-MUSIC reach about $2^\circ$ median error, the error grows towards endfire as predicted, and noise-subspace orthogonality holds approximately.
+
+\section*{Code Availability}
+The implementation of all methods, the simulations and the complete DICHASUS processing pipeline are available in our Git repository: \url{https://github.com/kgirish1209/DOA}.
+
+\begin{thebibliography}{00}
+\bibitem{chen2010} Z. Chen, G. Gokeda, and Y. Yu, \emph{Introduction to Direction-of-Arrival Estimation}. Norwood, MA, USA: Artech House, 2010.
+\bibitem{krim1996} H. Krim and M. Viberg, ``Two decades of array signal processing research: The parametric approach,'' \emph{IEEE Signal Process. Mag.}, vol. 13, no. 4, pp. 67--94, Jul. 1996.
+\bibitem{vantrees2002} H. L. Van Trees, \emph{Optimum Array Processing (Detection, Estimation, and Modulation Theory, Part IV)}. New York, NY, USA: Wiley, 2002.
+\bibitem{capon1969} J. Capon, ``High-resolution frequency-wavenumber spectrum analysis,'' \emph{Proc. IEEE}, vol. 57, no. 8, pp. 1408--1418, Aug. 1969.
+\bibitem{stoica1989} P. Stoica and A. Nehorai, ``MUSIC, maximum likelihood, and Cram\'er--Rao bound,'' \emph{IEEE Trans. Acoust., Speech, Signal Process.}, vol. 37, no. 5, pp. 720--741, May 1989.
+\bibitem{schmidt1986} R. O. Schmidt, ``Multiple emitter location and signal parameter estimation,'' \emph{IEEE Trans. Antennas Propag.}, vol. AP-34, no. 3, pp. 276--280, Mar. 1986.
+\bibitem{barabell1983} A. J. Barabell, ``Improving the resolution performance of eigenstructure-based direction-finding algorithms,'' in \emph{Proc. IEEE Int. Conf. Acoust., Speech, Signal Process. (ICASSP)}, Boston, MA, USA, 1983, pp. 336--339.
+\bibitem{kumaresan1983} R. Kumaresan and D. W. Tufts, ``Estimating the angles of arrival of multiple plane waves,'' \emph{IEEE Trans. Aerosp. Electron. Syst.}, vol. AES-19, no. 1, pp. 134--139, Jan. 1983.
+\bibitem{euchner2021} F. Euchner, M. Gauger, S. D\"orner, and S. ten Brink, ``A distributed massive MIMO channel sounder for `big CSI data'-driven machine learning,'' in \emph{Proc. 25th Int. ITG Workshop Smart Antennas (WSA)}, 2021. Dataset \texttt{dichasus-015x}: DaRUS, University of Stuttgart.
+\bibitem{makhoul1975} J. Makhoul, ``Linear prediction: A tutorial review,'' \emph{Proc. IEEE}, vol. 63, no. 4, pp. 561--580, Apr. 1975.
+\bibitem{pisarenko1973} V. F. Pisarenko, ``The retrieval of harmonics from a covariance function,'' \emph{Geophys. J. Roy. Astron. Soc.}, vol. 33, no. 3, pp. 347--366, 1973.
+\bibitem{ziskind1988} I. Ziskind and M. Wax, ``Maximum likelihood localization of multiple sources by alternating projection,'' \emph{IEEE Trans. Acoust., Speech, Signal Process.}, vol. 36, no. 10, pp. 1553--1560, Oct. 1988.
+\end{thebibliography}
+
+\end{document}

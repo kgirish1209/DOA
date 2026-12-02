@@ -1,0 +1,373 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{tcolorbox}
+\usepackage{setspace}
+\graphicspath{{figs/}}
+
+% ---------------------------------------------------------------- palette (template)
+\definecolor{tblue}{HTML}{3C6EB4}
+\definecolor{torange}{HTML}{E8935A}
+\definecolor{tpeach}{HTML}{F6C9A8}
+\definecolor{tlblue}{HTML}{E3ECF7}
+\definecolor{tink}{HTML}{1E1E1E}
+\definecolor{tgrey}{HTML}{5F6670}
+\definecolor{tlgrey}{HTML}{EEEFF1}
+
+% ---------------------------------------------------------------- beamer chrome: white, minimal
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=tink}
+\setbeamercolor{frametitle}{fg=tink}
+\setbeamercolor{framesubtitle}{fg=tgrey}
+\setbeamercolor{itemize item}{fg=tblue}
+\setbeamercolor{itemize subitem}{fg=torange}
+\setbeamertemplate{itemize item}{\raisebox{0.15ex}{\tikz\fill[tblue] (0,0) circle (0.45ex);}}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill{\scriptsize\color{tgrey}\insertframenumber}\hspace*{0.45cm}\vspace*{0.25cm}}
+\setbeamersize{text margin left=0.75cm,text margin right=0.75cm}
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.22cm}%
+  {\fontsize{15}{17}\selectfont\bfseries\MakeUppercase{\insertframetitle}}\par
+  \ifx\insertframesubtitle\@empty\else
+  \vspace*{0.02cm}{\normalsize\color{tgrey}\insertframesubtitle}\par\fi
+  \vspace*{0.05cm}}
+\setstretch{1.18}
+\setlength{\parskip}{0.3em}
+
+% ---------------------------------------------------------------- helpers
+\newcommand{\lead}[1]{{\color{tblue}#1}\ }
+\newtcolorbox{eqbox}{colback=tlgrey,colframe=tlgrey,boxrule=0pt,arc=2pt,
+  left=6pt,right=6pt,top=1pt,bottom=1pt,before skip=3pt,after skip=4pt}
+\newcommand{\takeaway}[1]{\vfill{\color{tblue}\rule{\linewidth}{0.6pt}}\par\vspace*{-0.15em}%
+  {\small\color{tgrey}#1}}
+\newcommand{\figcap}[1]{{\raggedright\scriptsize\color{tgrey}\setstretch{1.08}#1\par}}
+
+\begin{document}
+
+% ================================================================ 0. TITLE
+\begin{frame}[plain]
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+{\setstretch{1.0}\fontsize{24}{27}\selectfont\bfseries DIRECTION-OF-\\ARRIVAL\\ESTIMATION\par}
+\vspace*{0.2cm}
+{\normalsize\setstretch{1.1}Data model, classical methods, simulations\\ and real-data experiments\par}
+\vspace*{0.1cm}
+{\color{tblue}\rule{1.6cm}{2.4pt}}\par
+\vspace*{0.05cm}
+{\scriptsize\color{tgrey}Presented by}\par
+{\small\setstretch{1.0}
+\begin{tabular}{@{}l@{\hspace{0.5cm}}l@{}}
+\textbf{Nihaal Appana} & \textbf{Aneesh Vajrapu}\\
+{\scriptsize\color{tgrey}2025122007} & {\scriptsize\color{tgrey}2025122002}\\[3pt]
+\textbf{Girish Kakalwar} & \textbf{Pranay Pappu}\\
+{\scriptsize\color{tgrey}20268020002} & {\scriptsize\color{tgrey}2026802003}\\
+\end{tabular}\par}
+\vspace*{0.3cm}
+{\scriptsize\color{tgrey}SDET Project \textperiodcentered\ IIIT Hyderabad}
+\end{column}
+\begin{column}{0.42\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.74]
+  \fill[tlgrey] (0,0) circle (3.0);
+  \draw[gray!55,line width=2.2pt] (0,0) circle (3.0);
+  \begin{scope}
+    \clip (0,0) circle (2.9);
+    \clip (-3,-0.55) rectangle (3,3);
+    \foreach \k/\c in {0/tblue,1/torange,2/tblue,3/torange,4/tblue,5/torange}{
+      \draw[\c,line width=3.2pt,line cap=round] ($(0,-0.55)+({(0.55+0.5*\k)*sin(30)},{(0.55+0.5*\k)*cos(30)})+(-30:3.2)$) -- ++(150:6.4);}
+  \end{scope}
+  \draw[tink,line width=0.9pt] (-2.2,-1.3) -- (2.2,-1.3);
+  \foreach \x in {-1.75,-1.05,-0.35,0.35,1.05,1.75}{
+    \fill[tink] (\x,-1.3) -- ++(-0.16,0.42) -- ++(0.32,0) -- cycle;}
+  \draw[tgrey,dashed] (0,-0.85) -- (0,2.5);
+  \draw[-{Stealth[length=7pt]},tink,line width=1.3pt] ({2.9*sin(30)},{-0.85+2.9*cos(30)}) -- (0,-0.85);
+  \draw[torange,line width=1.1pt] (0,0.75) arc (90:60:1.6);
+  \node[torange] at (0.42,1.25) {\large$\theta$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================ 1. DATA MODEL
+\begin{frame}{1. Data model: uniform linear array}{How an array turns an arrival angle into a phase shift}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\small
+\lead{Assumptions:} far-field plane waves, narrowband signals, $d$ sources, spatially white Gaussian noise.
+
+\lead{Phase per element:} the wave reaches element $m$ later by $(m-1)\Delta\sin\theta$, a phase step
+\begin{eqbox}\centering $\mu=-\frac{2\pi}{\lambda}\Delta\sin\theta,\quad \mathbf a(\theta)=[1,\,e^{j\mu},\dots,e^{j(M-1)\mu}]^T$\end{eqbox}
+
+\lead{All $M$ elements:} one equation, and its covariance
+\begin{eqbox}\centering $\mathbf x=\mathbf A\mathbf s+\mathbf n,\qquad \mathbf R=\mathbf A\mathbf R_{ss}\mathbf A^H+\sigma^2\mathbf I$\end{eqbox}
+
+\lead{In practice:} $\hat{\mathbf R}=\frac1N\sum_n \mathbf x(t_n)\mathbf x^H(t_n)$. Unique angles need $\Delta\le\lambda/2$.
+\end{column}
+\begin{column}{0.44\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.78]
+  % wavefronts: perpendicular to the arrival direction u = (sin 30, cos 30)
+  \begin{scope}
+    \clip (-0.6,0.6) rectangle (5.6,4.3);
+    \foreach \k in {0,...,4}{
+      \draw[tblue,line width=1.3pt] ($(2.5,0.5)+({(0.9+0.75*\k)*sin(30)},{(0.9+0.75*\k)*cos(30)})+(-30:3.4)$) -- ++(150:6.8);}
+  \end{scope}
+  \draw[-{Stealth[length=6pt]},torange,line width=1.4pt] ($(2.5,0.5)+({4.1*sin(30)},{4.1*cos(30)})$) -- ($(2.5,0.5)+({1.2*sin(30)},{1.2*cos(30)})$);
+  \draw[tgrey,dashed] (2.5,0.5) -- (2.5,3.9);
+  \draw[torange,line width=0.9pt] (2.5,2.0) arc (90:60:1.5);
+  \node[torange,font=\small] at (2.92,2.3) {$\theta$};
+  \draw[tink] (-0.4,0) -- (5.4,0);
+  \foreach \k in {0,...,5}{
+    \fill[tink] (\k*1.0,0) -- ++(-0.17,0.45) -- ++(0.34,0) -- cycle;
+    \node[below,font=\scriptsize,tgrey] at (\k*1.0,-0.05) {\k};}
+  \draw[{Stealth[length=4pt]}-{Stealth[length=4pt]},tgrey] (3,-0.6) -- (4,-0.6) node[midway,below,font=\scriptsize] {$\Delta$};
+\end{tikzpicture}
+
+\figcap{Elements $0\dots M\!-\!1$ with spacing $\Delta$; a plane wave arriving at angle $\theta$ from broadside.}
+\end{column}
+\end{columns}
+\takeaway{The angle lives in the phase step $\mu$ between neighbouring elements; every method estimates it from $\hat{\mathbf R}$.}
+\end{frame}
+
+% ================================================================ 2. BEAMFORMERS
+\begin{frame}{2. Beamformers: conventional vs Capon}{Steering a fixed beam, versus a beam that adapts to the data}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\small
+\lead{Conventional (delay-and-sum):} align the phases for each look direction and measure power.
+\begin{eqbox}\centering $P_{\text{DAS}}(\theta)=\dfrac{\mathbf a^H\hat{\mathbf R}\,\mathbf a}{M^2}$\end{eqbox}
+Robust, but the beam is about $2/M$ rad wide.
+
+\lead{Capon (MVDR):} keep unit gain at $\theta$, minimise everything else.
+\begin{eqbox}\centering $P_{\text{CAP}}(\theta)=\dfrac{1}{\mathbf a^H\hat{\mathbf R}^{-1}\mathbf a}$\end{eqbox}
+Places nulls on the other sources, so its peaks are much narrower.
+\end{column}
+\begin{column}{0.52\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{das_capon.pdf}
+
+\figcap{Simulation: $M=8$, 10 dB, $N=200$, sources at $-5^\circ$ and $5^\circ$ (dashed). The conventional beam merges them into one peak near $0^\circ$; Capon finds $-4.9^\circ$ and $5.0^\circ$.}
+\end{column}
+\end{columns}
+\takeaway{Two sources inside one beamwidth: the fixed beam cannot separate them, the adaptive one can.}
+\end{frame}
+
+% ================================================================ 3. LP AND ML
+\begin{frame}{3. Linear prediction and maximum likelihood}{Fitting a polynomial, versus fitting the whole signal model}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\small
+\lead{Linear prediction:} predict each element from its neighbours. The best coefficients are the eigenvector of the smallest eigenvalue of $\hat{\mathbf R}$ (Pisarenko).
+\begin{eqbox}\centering $A(z)=1+a_1z^{-1}+\dots+a_pz^{-p}$\\[2pt] $\hat\theta=\arcsin\!\big(-\angle z_k/\pi\big)$ for roots $z_k$ near $|z|=1$\end{eqbox}
+\lead{The catch:} one noise vector, $M-1$ roots. A spurious root near the unit circle gives a wrong angle.
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\lead{Maximum likelihood:} find the angles whose steering vectors best explain the data.
+\begin{eqbox}\centering $\min_{\theta,\mathbf s}\;\sum_n\|\mathbf x(t_n)-\mathbf A(\theta)\mathbf s(t_n)\|^2$\end{eqbox}
+Solving for $\mathbf s$ in closed form leaves a search over $\theta$ only:
+\begin{eqbox}\centering $\hat\theta=\arg\max_\theta\ \mathrm{tr}\{\mathbf P_A(\theta)\hat{\mathbf R}\}$\end{eqbox}
+\lead{Noise power:} never needed; $\sigma^2$ drops out of the least-squares cost.
+\end{column}
+\end{columns}
+\takeaway{ML is a least-squares fit: most accurate and handles correlated sources, but needs a $d$-dimensional search.}
+\end{frame}
+
+% ================================================================ 4. SUBSPACE METHODS
+\begin{frame}{4. Subspace methods}{MUSIC, Minimum Norm and Root-MUSIC use directions the sources cannot reach}
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+\small
+\lead{Key fact:} $\hat{\mathbf R}$ has $d$ large eigenvalues and $M-d$ equal to $\sigma^2$. Their eigenvectors $\mathbf E_N$ are orthogonal to every true steering vector: $\mathbf a^H(\theta_k)\mathbf E_N=\mathbf 0$.
+
+\lead{MUSIC:} peaks where $\mathbf a(\theta)$ has no component in the noise subspace.
+\begin{eqbox}\centering $P_{\text{MU}}(\theta)=\dfrac{1}{\mathbf a^H\mathbf E_N\mathbf E_N^H\mathbf a},\qquad P_{\text{MN}}(\theta)=\dfrac{1}{|\mathbf w^H\mathbf a|^2}$\end{eqbox}
+\lead{Minimum Norm:} uses one optimal vector $\mathbf w$ from the noise subspace, which sharpens close peaks.
+
+\lead{Root-MUSIC:} on a ULA, $\mathbf a^H\mathbf E_N\mathbf E_N^H\mathbf a$ is a polynomial in $z=e^{j\mu}$. Its roots near the unit circle give the angles directly, with no grid search.
+\end{column}
+\begin{column}{0.37\textwidth}
+\centering
+\includegraphics[width=0.92\linewidth,height=3.95cm,keepaspectratio]{rootmusic_z.pdf}
+
+\figcap{Root-MUSIC, $M=8$, 10 dB, sources at $-20^\circ$ and $15^\circ$: the two selected roots sit at $|z|=0.99$ and give $-19.9^\circ$ and $15.0^\circ$.}
+\end{column}
+\end{columns}
+\takeaway{Only the phase of a root matters, so Root-MUSIC ignores radial errors and needs no search grid.}
+\end{frame}
+
+% ================================================================ 5. SIMULATIONS
+\begin{frame}{5. Simulations: MUSIC, ML and Minimum Norm}{Two tests on synthetic data, $\Delta=\lambda/2$}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{music_ml.pdf}
+
+\figcap{$M=4$, 10 dB, sources at $\pm20^\circ$ (triangles). MUSIC peaks and the ML estimates coincide: $-19.75^\circ$ and $20.0^\circ$.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{music_minnorm.pdf}
+
+\figcap{$M=8$, $N=50$, sources only $3^\circ$ apart at 10 dB, 12 trials each. Over 200 trials MUSIC resolves 7\,\%, Minimum Norm 57\,\%; at 30 dB both resolve 100\,\%.}
+\end{column}
+\end{columns}
+\takeaway{For well-separated sources MUSIC and ML agree; for close sources at low SNR Minimum Norm keeps the peaks apart.}
+\end{frame}
+
+% ================================================================ 6. RESOLUTION VS SNR
+\begin{frame}{6. Resolution vs SNR: all seven methods}{How much signal each method needs to split two close sources}
+\begin{columns}[T]
+\begin{column}{0.4\textwidth}
+\small
+\lead{Set-up:} $M=8$, $N=100$, sources at $0^\circ$ and $8^\circ$ (inside the beamwidth), 150 trials per SNR.
+
+\vspace*{0.2em}
+{\footnotesize\setstretch{1.15}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\color{tblue}Method & \color{tblue}Resolves from\\
+\midrule
+ML & $-5$ dB (63\,\% at $-10$)\\
+Root-MUSIC & $-5$ dB\\
+Minimum Norm & $-5$ dB (84\,\%)\\
+MUSIC & 0 dB\\
+Capon & 5 dB\\
+LP & 87\,\% even at 20 dB\\
+Conventional & never\\
+\bottomrule
+\end{tabular}\par}
+\end{column}
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{resolution.pdf}
+
+\figcap{Percentage of trials in which both sources are found within half their separation.}
+\end{column}
+\end{columns}
+\takeaway{Super-resolution methods split sources the beam cannot; ML and Root-MUSIC need the least SNR.}
+\end{frame}
+
+% ================================================================ 7. DICHASUS
+\begin{frame}{7. Real data: DICHASUS}{From measured channel data to one $8\times8$ covariance matrix}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\small
+\lead{Dataset:} DICHASUS channel sounder (Univ.\ Stuttgart), indoor line-of-sight run \texttt{015x/0152}. A transmitter on a robot, its position measured by a tachymeter.
+
+\lead{Array:} $4\times8$ antennas, $0.118$\,m $=\lambda/2$ at 1.272 GHz; each row is an 8-element ULA.
+
+\lead{Records:} 12,847 of 13,496 kept; the rest have the transmitter beside the array (near $\pm90^\circ$).
+
+\lead{Ground truth:} the 3-D angle between the row and the transmitter (the array is 1.2 m higher).
+\end{column}
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}[node distance=0.22cm,
+  b/.style={draw=tblue,line width=0.7pt,fill=tlblue,rounded corners=2pt,minimum width=4.6cm,minimum height=0.55cm,font=\footnotesize,align=center},
+  a/.style={-{Stealth[length=4pt]},tblue,line width=0.8pt}]
+  \node[b] (n1) {CSI at one instant \quad $32\times1024$};
+  \node[b,below=of n1] (n2) {published phase / timing calibration};
+  \node[b,below=of n2] (n3) {keep 128 centre subcarriers \quad $32\times128$};
+  \node[b,below=of n3] (n4) {one row of 8 antennas \quad $8\times128$};
+  \node[b,below=of n4] (n5) {$\hat{\mathbf R}_{\text{row}}=\mathbf h\mathbf h^H/128$};
+  \node[b,below=of n5,fill=tpeach,draw=torange] (n6) {average the 4 rows \quad $8\times8$};
+  \foreach \i/\j in {n1/n2,n2/n3,n3/n4,n4/n5,n5/n6}{\draw[a] (\i) -- (\j);}
+\end{tikzpicture}
+
+\figcap{Subcarriers act as snapshots: $\mathbf h_i=\mathbf a(\theta)G_i+\mathbf w_i$, so the slide-1 model holds with $d=1$.}
+\end{column}
+\end{columns}
+\takeaway{One measurement gives 512 snapshots ($128$ subcarriers $\times$ 4 rows), and one angle estimate.}
+\end{frame}
+
+% ================================================================ 8. ACCURACY
+\begin{frame}{8. Real data: accuracy of all seven methods}{Median error over 12,847 measured positions, one source}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{real_accuracy.pdf}
+
+\figcap{Median absolute error, 8-element row. Blue: best group; orange: about $1^\circ$ worse.}
+\end{column}
+\begin{column}{0.46\textwidth}
+{\footnotesize\setstretch{1.12}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\color{tblue}Method & \color{tblue}$<5^\circ$ & \color{tblue}$M=4$ & \color{tblue}Time\\
+\midrule
+\rowcolor{tlblue} Root-MUSIC & 82\,\% & 2.92$^\circ$ & 0.5 ms\\
+\rowcolor{tlblue} Conventional & 83\,\% & 2.88$^\circ$ & 3.8 ms\\
+\rowcolor{tlblue} ML & 83\,\% & 2.88$^\circ$ & 4.4 ms\\
+\rowcolor{tlblue} MUSIC & 82\,\% & 2.92$^\circ$ & 2.8 ms\\
+Capon & 70\,\% & 3.31$^\circ$ & 3.6 ms\\
+Minimum Norm & 71\,\% & 3.14$^\circ$ & 2.2 ms\\
+\rowcolor{tpeach!60} LP & 26\,\% & 6.97$^\circ$ & 0.3 ms\\
+\bottomrule
+\end{tabular}\par}
+\vspace*{0.4em}
+{\small
+\lead{Why they tie:} with one source, ML reduces exactly to the conventional beamformer.
+
+\lead{Why LP fails:} 7 roots from one noise vector; a spurious one is often picked.}
+\end{column}
+\end{columns}
+\takeaway{On calibrated hardware four methods reach about $2^\circ$; Root-MUSIC does it 5$\times$ faster than MUSIC.}
+\end{frame}
+
+% ================================================================ 9. ERROR SOURCES
+\begin{frame}{9. Real data: where the error comes from}{Array geometry towards endfire, and reflections}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{real_err_angle.pdf}
+
+\figcap{Under $1^\circ$ near broadside, 2.5--6$^\circ$ beyond $\pm30^\circ$, because $d\mu/d\theta=-\pi\cos\theta$ shrinks. Below $-60^\circ$ all but Capon lock onto a reflection.}
+\end{column}
+\begin{column}{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{real_eig_orth.pdf}
+
+\figcap{Left: no flat noise floor; eigenvalues fall about 5 dB per step (reflections). Right: $\mathbf a^H\mathbf E_N\mathbf E_N^H\mathbf a/M$ is 0.23 at the true angle vs 0.98 at a random one.}
+\end{column}
+\end{columns}
+\takeaway{The MUSIC orthogonality principle holds approximately on real hardware; the rest of the error is geometry plus multipath.}
+\end{frame}
+
+% ================================================================ 10. CONCLUSIONS
+\begin{frame}{10. Conclusions}{What the simulations and the real measurements tell us}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\small
+{\color{tblue}\rule{\linewidth}{0.6pt}}\par
+{\large Synthetic data}\par\vspace*{0.2em}
+\begin{itemize}\setlength{\itemsep}{0.35em}
+\item Capon and the subspace methods split sources the conventional beam merges.
+\item ML and Root-MUSIC need the least SNR; Minimum Norm beats MUSIC for close sources.
+\item LP is unreliable: spurious roots near the unit circle.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+{\color{torange}\rule{\linewidth}{0.6pt}}\par
+{\large Real calibrated data (DICHASUS)}\par\vspace*{0.2em}
+\begin{itemize}\setlength{\itemsep}{0.35em}
+\item Conventional, ML, MUSIC and Root-MUSIC reach about $2^\circ$ median error.
+\item Error grows towards endfire, as the theory predicts.
+\item Orthogonality holds approximately; the remaining error is a multipath bias.
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace*{0.1cm}
+{\small\color{tgrey}Code and data pipeline: \texttt{github.com/kgirish1209/DOA}}
+\takeaway{Synthetic data: resolution separates the methods. Real data: calibration and multipath set the accuracy.}
+\end{frame}
+
+\end{document}
